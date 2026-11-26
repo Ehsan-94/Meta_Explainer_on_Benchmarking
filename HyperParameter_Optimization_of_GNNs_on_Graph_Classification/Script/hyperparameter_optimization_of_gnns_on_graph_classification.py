@@ -56,11 +56,12 @@ import os
 import json
 from tqdm import tqdm
 from Datasets_for_Explainability_Methods.Load_Dataset_Script import load_datasets as Load_Dataset_Module
+from Meta_Explainer_on_Benchmarking.config import (parent_dir as configured_parent_dir, default_path as configured_project_dir,)
 
 class GNN_Models_HyperParameter_Optimization:
 
     def __init__(self, gnn_model_index, meta_learning_epochs, input_dataset, dataset_name, act_fun, weight_decay,
-                 num_folds, parent_dir):
+                 num_folds, parent_dir, default_path):
         self.device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
         self.GNN_Models_Name = dict([(1, "GCN_plus_GAP_Model"), (2, "DGCNN_Model"), (3, "DIFFPOOL_Model"), (4, "GIN_Model")])
         self.num_folds = num_folds
@@ -75,9 +76,9 @@ class GNN_Models_HyperParameter_Optimization:
         self.Explainability_name = "HyperParameter_Optimization_of_GNNs"
         self.Task_name = "Graph_Classification"
         self.parent_dir = parent_dir
-        self.default_path = os.path.join(self.parent_dir, 'Meta_Explainer_on_Benchmarking/')
+        self.default_path = default_path
         os.chdir(self.default_path)
-        self.csv_files_path = os.path.join(self.parent_dir, "Optimized_HyperParameters_for_GNN_Models/")
+        self.csv_files_path = os.path.join(self.parent_dir, "Optimized_HyperParameters_for_GNN_Models",)
         for folder in ("csv_files", "figures"):
             os.makedirs(os.path.join(self.csv_files_path, self.Task_name, self.GNN_Model_name, folder, ), exist_ok=True, )
         current_directory = os.getcwd()
@@ -267,11 +268,11 @@ class GNN_Models_HyperParameter_Optimization:
             from Meta_Explainer_on_Benchmarking.Models.Script.Layers import Batched_DIFFPOOL_Assignment as batched_diffpool_assignment
             from Meta_Explainer_on_Benchmarking.Models.Script.Layers import Batched_DIFFPOOL_Embedding as batched_diffpool_embedding
             from Meta_Explainer_on_Benchmarking.Models.Script.Layers import Batched_DIFFPOOL_Layer as batched_diffpool_layer
-            from Meta_Explainer_on_Benchmarking.Models.Script import DIFFPOOL as diffpool_model
+            from Meta_Explainer_on_Benchmarking.Models.Script import DIFFPOOL as diffpool_module
             Models = {}
             node_feat_size = your_dataset[0].x.size()[-1]
             for i in range(self.num_folds):
-                Models[i] = diffpool_model.DIFFPOOL_Model(embedding_input_dim=node_feat_size, embedding_num_block_layers=1, embedding_hid_dim=64,
+                Models[i] = diffpool_module.DIFFPOOL_Model(embedding_input_dim=node_feat_size, embedding_num_block_layers=1, embedding_hid_dim=64,
                                                           new_feature_size=64, assignment_input_dim=node_feat_size, assignment_num_block_layers=1,
                                                           assignment_hid_dim=64, max_number_of_nodes=256, prediction_hid_layers=[50],
                                                           concat_neighborhood=False, num_classes=self.num_classes, weight_initializer_index=winit,
@@ -735,22 +736,22 @@ class GNN_Models_HyperParameter_Optimization:
         # plt.show()
         plt.close()
 
-# RUN_DATASETS = ["MUTAG", "NCI1", "Graph-SST5", "ENZYMES", "PROTEINS", "IsCyclic", ]
-DataSet_name = "NCI1"
-original_directory = os.getcwd()
+if __name__ == "__main__":
+    # RUN_DATASETS = ["MUTAG", "NCI1", "Graph-SST5", "ENZYMES", "PROTEINS", "IsCyclic", ]
+    DataSet_name = "Graph-SST5"
+    original_directory = os.getcwd()
+    
+    try:
+        os.chdir(configured_project_dir)
+        dataset_loader = Load_Dataset_Module.load_dataset(dataset_name=DataSet_name, BATCH_SIZE=64, )
 
-try:
-    os.chdir("/data/cs.aau.dk/ey33jw/Meta_Explainer_on_Benchmarking")
-    dataset_loader = Load_Dataset_Module.load_dataset(dataset_name=DataSet_name, BATCH_SIZE=64,)
-    (train_dataset, test_dataset, train_dataloader, test_dataloader, num_classes, entire_dataset,) = dataset_loader()
+        (train_dataset, test_dataset, train_dataloader, test_dataloader, num_classes, entire_dataset,) = dataset_loader()
 
-finally:
-    os.chdir(original_directory)
+    finally:
+        os.chdir(original_directory)
+    #.  GNN_Models_Name = dict([(1, "GCN_plus_GAP"), (2, "DGCNN"), (3, "DIFFPOOL"), (4, "GIN")])
+    hyp_opt_gnns = GNN_Models_HyperParameter_Optimization(gnn_model_index=3, meta_learning_epochs=100, act_fun="ReLu", input_dataset=entire_dataset,
+                                                          dataset_name=DataSet_name, weight_decay=1e-6, num_folds=5, parent_dir=configured_parent_dir,
+                                                          default_path=configured_project_dir, )
 
-
-#.  GNN_Models_Name = dict([(1, "GCN_plus_GAP"), (2, "DGCNN"), (3, "DIFFPOOL"), (4, "GIN")])
-parent_dir = '/data/cs.aau.dk/ey33jw/'
-hyp_opt_gnns = GNN_Models_HyperParameter_Optimization(gnn_model_index=3, meta_learning_epochs=100, act_fun="ReLu", input_dataset=entire_dataset,
-                                                      dataset_name=DataSet_name, weight_decay=1e-6, num_folds=5, parent_dir=parent_dir)
-
-hyp_opt_gnns(load_index=0)
+    hyp_opt_gnns(load_index=0)
